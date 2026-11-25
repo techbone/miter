@@ -7,12 +7,17 @@ const deployer = process.env.DEPLOYER_PRIVATE_KEY;
 const config: HardhatUserConfig = {
   solidity: {
     version: '0.8.24',
-    settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun' },
+    settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', viaIR: true },
   },
   networks: {
     hardhat: {
       // Tests run against a fork of X Layer mainnet: real TapeOut processors, no mocks.
-      forking: { url: XLAYER_RPC },
+      // Pinned so Hardhat caches fetched state on disk (cache/hardhat-network-fork): the public
+      // RPC answers in ~1–5 s, and an unpinned fork refetches everything on every run.
+      // FORK_BLOCK=latest unpins it.
+      forking: process.env.FORK_BLOCK === 'latest'
+        ? { url: XLAYER_RPC }
+        : { url: XLAYER_RPC, blockNumber: Number(process.env.FORK_BLOCK ?? 76_858_165) },
       chainId: 196,
       chains: { 196: { hardforkHistory: { cancun: 0 } } },
     },

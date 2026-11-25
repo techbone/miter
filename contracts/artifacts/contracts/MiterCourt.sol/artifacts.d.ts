@@ -6,16 +6,21 @@
 import "hardhat/types/artifacts";
 import type { GetContractReturnType } from "@nomicfoundation/hardhat-viem/types";
 
+import { IERC20Min$Type } from "./IERC20Min";
 import { MiterCourt$Type } from "./MiterCourt";
 
 declare module "hardhat/types/artifacts" {
   interface ArtifactsMap {
+    ["IERC20Min"]: IERC20Min$Type;
     ["MiterCourt"]: MiterCourt$Type;
+    ["contracts/MiterCourt.sol:IERC20Min"]: IERC20Min$Type;
     ["contracts/MiterCourt.sol:MiterCourt"]: MiterCourt$Type;
   }
 
   interface ContractTypesMap {
+    ["IERC20Min"]: GetContractReturnType<IERC20Min$Type["abi"]>;
     ["MiterCourt"]: GetContractReturnType<MiterCourt$Type["abi"]>;
+    ["contracts/MiterCourt.sol:IERC20Min"]: GetContractReturnType<IERC20Min$Type["abi"]>;
     ["contracts/MiterCourt.sol:MiterCourt"]: GetContractReturnType<MiterCourt$Type["abi"]>;
   }
 }

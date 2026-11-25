@@ -31,7 +31,7 @@ const client = makeClient();
 const t0 = Date.now();
 const cpus = await listProcessors(client);
 const counts = await Promise.all(
-  cpus.map((c) => client.readContract({ address: c, abi: processorAbi, functionName: 'nextId' }).then((n) => Number(n) - 1)),
+  cpus.map((c) => client.readContract({ address: c, abi: processorAbi, functionName: 'nextId' }).then((n) => Number(n))), // nextId() is the last id, not the next
 );
 const all: Array<{ cpu: Hex; id: bigint }> = [];
 cpus.forEach((cpu, i) => { for (let id = 1; id <= counts[i]; id++) all.push({ cpu, id: BigInt(id) }); });

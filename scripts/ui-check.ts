@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
-import { encodeFunctionData, parseEther, toHex } from 'viem';
+import { encodeFunctionData, parseEther, toHex, zeroAddress } from 'viem';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.argv[2] ?? 'http://localhost:4173';
@@ -38,9 +38,9 @@ const provider = (addr: string) => `
 const errors: string[] = [];
 const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
 
-async function page(scheme: 'dark' | 'light', viewport = { width: 1280, height: 900 }, wallet = true): Promise<Page> {
+async function page(scheme: 'dark' | 'light', viewport = { width: 1280, height: 900 }, wallet: string | false = seed.hunter): Promise<Page> {
   const ctx = await browser.newContext({ viewport, colorScheme: scheme, deviceScaleFactor: 2 });
-  if (wallet) await ctx.addInitScript(provider(seed.hunter));
+  if (wallet) await ctx.addInitScript(provider(wallet));
   const p = await ctx.newPage();
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`[${p.url()}] ${m.text()}`); });
   p.on('pageerror', (e) => errors.push(`[${p.url()}] pageerror ${e.message}`));
@@ -73,6 +73,10 @@ for (const scheme of ['dark', 'light'] as const) {
   await p.getByText('No input separates').waitFor({ timeout: 120_000 });
   await p.screenshot({ path: `${shots}/hunt-equivalent.png`, fullPage: true });
   step('hunt: equivalence proved');
+  await p.getByRole('button', { name: /AND vs a rule/ }).click();
+  await p.getByText('Rule demands').waitFor({ timeout: 120_000 });
+  await p.screenshot({ path: `${shots}/hunt-rule.png`, fullPage: true });
+  step('hunt: rule broken, demanded output shown');
   await p.context().close();
 }
 
@@ -86,7 +90,7 @@ const abi = JSON.parse(readFileSync(resolve(root, 'contracts/artifacts/contracts
 const block = await rpc('eth_getBlockByNumber', ['latest', false]);
 const openTx = await rpc('eth_sendTransaction', [{
   from: seed.funder, to: seed.court, value: toHex(parseEther('0.25')),
-  data: encodeFunctionData({ abi, functionName: 'open', args: ['0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6', 3522n, '0x60918C204F3c94630D3D793738Fc36293c8405D6', 1010n, Number(block.timestamp) + 72 * 3600] }),
+  data: encodeFunctionData({ abi, functionName: 'open', args: ['0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6', 3522n, { kind: 0, cpu: '0x60918C204F3c94630D3D793738Fc36293c8405D6', id: 1010n, rules: '0x' }, zeroAddress, parseEther('0.25'), Number(block.timestamp) + 72 * 3600] }),
 }]);
 while (!(await rpc('eth_getTransactionReceipt', [openTx]))) await new Promise((r) => setTimeout(r, 500));
 const count = BigInt(await rpc('eth_call', [{ to: seed.court, data: encodeFunctionData({ abi, functionName: 'bountyCount', args: [] }) }, 'latest']));
@@ -105,6 +109,59 @@ step(`opened fresh bounty #${count}`);
   await p.getByText('Winning input').waitFor({ timeout: 60_000 });
   await p.screenshot({ path: `${shots}/bounty-paid.png`, fullPage: true });
   step('bounty page shows Paid state from chain');
+  await p.context().close();
+}
+
+// 3b. Property bounty #3 (AND against a rule), claimed through the UI
+{
+  const p = await page('dark');
+  await p.goto(`${BASE}/bounty/?id=3`);
+  await p.getByText('meets').first().waitFor({ timeout: 60_000 });
+  await p.getByRole('button', { name: 'Find a breaking input' }).click();
+  await p.getByRole('button', { name: /Commit and claim/ }).waitFor({ timeout: 120_000 });
+  await p.getByRole('button', { name: /Commit and claim/ }).click();
+  await p.getByText(/paid .* to you/).waitFor({ timeout: 180_000 });
+  await p.screenshot({ path: `${shots}/claim-property.png`, fullPage: true });
+  step('claim: property bounty paid through the UI');
+  await p.context().close();
+}
+
+// 3c. Owner-declared spec: the AND circuit shows Unbroken; the NAND's owner declares, then a breach is reported
+{
+  const p = await page('light');
+  await p.goto(`${BASE}/circuit/?c=0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:3522`);
+  await p.getByText('Declared spec', { exact: true }).waitFor({ timeout: 60_000 });
+  await p.screenshot({ path: `${shots}/circuit-declared.png`, fullPage: true });
+  step('circuit: declared spec and statusOf shown');
+  await p.context().close();
+
+  const o = await page('dark', undefined, seed.nandOwner);
+  await o.goto(`${BASE}/circuit/?c=0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:2054`);
+  await o.getByText('Declare what this circuit should do').waitFor({ timeout: 60_000 });
+  await o.locator('textarea').fill('always out[0]=1');
+  await o.getByRole('button', { name: 'Declare spec' }).click();
+  await o.getByText('Break it').waitFor({ timeout: 120_000 });
+  step('circuit: owner declared a spec through the UI');
+  await o.getByRole('button', { name: 'Find a breaking input' }).click();
+  await o.getByRole('button', { name: 'Report breach' }).waitFor({ timeout: 120_000 });
+  await o.getByRole('button', { name: 'Report breach' }).click();
+  await o.getByText('Every integrator now sees Broken').waitFor({ timeout: 120_000 });
+  await o.getByText('Breaking input', { exact: true }).waitFor({ timeout: 60_000 });
+  await o.screenshot({ path: `${shots}/circuit-reported.png`, fullPage: true });
+  step('circuit: breach reported for free, statusOf Broken');
+  await o.context().close();
+}
+
+// 3d. New bounty form: rules spec + USD₮0 shows the approve step
+{
+  const p = await page('light');
+  await p.goto(`${BASE}/new/?target=0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:3522&rules=${encodeURIComponent('when in[0]=1, in[1]=1 then out[0]=0')}`);
+  await p.getByRole('button', { name: 'USD₮0' }).click();
+  await p.getByText('Let MiterCourt take the USD₮0 stake').waitFor();
+  await p.getByRole('button', { name: 'Check the spec first' }).click();
+  await p.getByText('already breaks this spec').waitFor({ timeout: 120_000 });
+  await p.screenshot({ path: `${shots}/new-rules-usdt.png`, fullPage: true });
+  step('new: rules spec checked, USD₮0 approve step shown');
   await p.context().close();
 }
 

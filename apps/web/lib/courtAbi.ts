@@ -1,4 +1,4 @@
-// Generated from contracts/artifacts (MiterCourt). Do not edit by hand.
+// Generated from contracts/artifacts (MiterCourt) by scripts/gen-abi.ts. Do not edit by hand.
 export const courtAbi = [
   {
     "inputs": [
@@ -23,7 +23,17 @@ export const courtAbi = [
   },
   {
     "inputs": [],
+    "name": "AlreadyBroken",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "AlreadyCommitted",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "AlreadyDeclared",
     "type": "error"
   },
   {
@@ -38,12 +48,32 @@ export const courtAbi = [
   },
   {
     "inputs": [],
+    "name": "BadRules",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "BadStake",
     "type": "error"
   },
   {
     "inputs": [],
     "name": "CommitTooFresh",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "Mutated",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NoDeclaredSpec",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotCircuitOwner",
     "type": "error"
   },
   {
@@ -84,6 +114,11 @@ export const courtAbi = [
   },
   {
     "inputs": [],
+    "name": "Reentrant",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "SameCircuit",
     "type": "error"
   },
@@ -118,7 +153,7 @@ export const courtAbi = [
         "type": "address"
       },
       {
-        "indexed": false,
+        "indexed": true,
         "internalType": "address",
         "name": "target",
         "type": "address"
@@ -131,15 +166,21 @@ export const courtAbi = [
       },
       {
         "indexed": false,
-        "internalType": "address",
-        "name": "spec",
-        "type": "address"
+        "internalType": "enum MiterCourt.Kind",
+        "name": "kind",
+        "type": "uint8"
       },
       {
         "indexed": false,
-        "internalType": "uint64",
-        "name": "specId",
-        "type": "uint64"
+        "internalType": "bytes32",
+        "name": "specKey",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
       },
       {
         "indexed": false,
@@ -152,18 +193,6 @@ export const courtAbi = [
         "internalType": "uint40",
         "name": "expiry",
         "type": "uint40"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "targetHash",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "specHash",
-        "type": "bytes32"
       }
     ],
     "name": "BountyOpened",
@@ -185,22 +214,28 @@ export const courtAbi = [
         "type": "uint64"
       },
       {
-        "indexed": false,
-        "internalType": "address",
-        "name": "spec",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint64",
-        "name": "specId",
-        "type": "uint64"
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "specKey",
+        "type": "bytes32"
       },
       {
         "indexed": false,
         "internalType": "uint256",
         "name": "bountyId",
         "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "by",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes",
+        "name": "input",
+        "type": "bytes"
       }
     ],
     "name": "CircuitBroken",
@@ -285,6 +320,55 @@ export const courtAbi = [
     "inputs": [
       {
         "indexed": true,
+        "internalType": "address",
+        "name": "cpu",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint64",
+        "name": "id",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "specKey",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum MiterCourt.Kind",
+        "name": "kind",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "spec",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "specId",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes",
+        "name": "rules",
+        "type": "bytes"
+      }
+    ],
+    "name": "SpecDeclared",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "uint256",
         "name": "id",
         "type": "uint256"
@@ -332,6 +416,19 @@ export const courtAbi = [
   },
   {
     "inputs": [],
+    "name": "MAX_RULES",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "MIN_COMMIT_AGE",
     "outputs": [
       {
@@ -362,6 +459,11 @@ export const courtAbi = [
         "internalType": "bytes32",
         "name": "",
         "type": "bytes32"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
       }
     ],
     "name": "bondedOf",
@@ -391,17 +493,59 @@ export const courtAbi = [
   {
     "inputs": [
       {
+        "internalType": "address",
+        "name": "cpu",
+        "type": "address"
+      },
+      {
+        "internalType": "uint64",
+        "name": "id",
+        "type": "uint64"
+      },
+      {
         "internalType": "bytes32",
-        "name": "",
+        "name": "specKey",
         "type": "bytes32"
       }
     ],
-    "name": "brokenAgainst",
+    "name": "breachOf",
     "outputs": [
       {
-        "internalType": "uint256",
+        "components": [
+          {
+            "internalType": "uint64",
+            "name": "atBlock",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint64",
+            "name": "bountyId",
+            "type": "uint64"
+          },
+          {
+            "internalType": "address",
+            "name": "by",
+            "type": "address"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "targetHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "specHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes",
+            "name": "input",
+            "type": "bytes"
+          }
+        ],
+        "internalType": "struct MiterCourt.Breach",
         "name": "",
-        "type": "uint256"
+        "type": "tuple"
       }
     ],
     "stateMutability": "view",
@@ -517,6 +661,102 @@ export const courtAbi = [
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "cpu",
+        "type": "address"
+      },
+      {
+        "internalType": "uint64",
+        "name": "id",
+        "type": "uint64"
+      }
+    ],
+    "name": "declarationOf",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "bytes32",
+            "name": "specKey",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "targetHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "specHash",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "declaredBy",
+            "type": "address"
+          },
+          {
+            "internalType": "uint64",
+            "name": "atBlock",
+            "type": "uint64"
+          }
+        ],
+        "internalType": "struct MiterCourt.Declaration",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "cpu",
+        "type": "address"
+      },
+      {
+        "internalType": "uint64",
+        "name": "id",
+        "type": "uint64"
+      },
+      {
+        "components": [
+          {
+            "internalType": "enum MiterCourt.Kind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "address",
+            "name": "cpu",
+            "type": "address"
+          },
+          {
+            "internalType": "uint64",
+            "name": "id",
+            "type": "uint64"
+          },
+          {
+            "internalType": "bytes",
+            "name": "rules",
+            "type": "bytes"
+          }
+        ],
+        "internalType": "struct MiterCourt.Spec",
+        "name": "spec",
+        "type": "tuple"
+      }
+    ],
+    "name": "declareSpec",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "factory",
     "outputs": [
@@ -556,7 +796,13 @@ export const courtAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
     "name": "feesAccrued",
     "outputs": [
       {
@@ -592,6 +838,26 @@ export const courtAbi = [
           },
           {
             "internalType": "address",
+            "name": "token",
+            "type": "address"
+          },
+          {
+            "internalType": "enum MiterCourt.Kind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "enum MiterCourt.State",
+            "name": "state",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint40",
+            "name": "expiry",
+            "type": "uint40"
+          },
+          {
+            "internalType": "address",
             "name": "target",
             "type": "address"
           },
@@ -621,6 +887,11 @@ export const courtAbi = [
             "type": "bytes32"
           },
           {
+            "internalType": "bytes32",
+            "name": "specKey",
+            "type": "bytes32"
+          },
+          {
             "internalType": "uint32",
             "name": "nIn",
             "type": "uint32"
@@ -631,21 +902,6 @@ export const courtAbi = [
             "type": "uint32"
           },
           {
-            "internalType": "uint40",
-            "name": "expiry",
-            "type": "uint40"
-          },
-          {
-            "internalType": "enum MiterCourt.State",
-            "name": "state",
-            "type": "uint8"
-          },
-          {
-            "internalType": "address",
-            "name": "hunter",
-            "type": "address"
-          },
-          {
             "internalType": "uint64",
             "name": "openedBlock",
             "type": "uint64"
@@ -654,6 +910,11 @@ export const courtAbi = [
             "internalType": "uint64",
             "name": "settledBlock",
             "type": "uint64"
+          },
+          {
+            "internalType": "address",
+            "name": "hunter",
+            "type": "address"
           }
         ],
         "internalType": "struct MiterCourt.Bounty",
@@ -701,14 +962,41 @@ export const courtAbi = [
         "type": "uint64"
       },
       {
-        "internalType": "address",
+        "components": [
+          {
+            "internalType": "enum MiterCourt.Kind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "address",
+            "name": "cpu",
+            "type": "address"
+          },
+          {
+            "internalType": "uint64",
+            "name": "id",
+            "type": "uint64"
+          },
+          {
+            "internalType": "bytes",
+            "name": "rules",
+            "type": "bytes"
+          }
+        ],
+        "internalType": "struct MiterCourt.Spec",
         "name": "spec",
+        "type": "tuple"
+      },
+      {
+        "internalType": "address",
+        "name": "token",
         "type": "address"
       },
       {
-        "internalType": "uint64",
-        "name": "specId",
-        "type": "uint64"
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
       },
       {
         "internalType": "uint40",
@@ -731,34 +1019,23 @@ export const courtAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "target",
+        "name": "cpu",
         "type": "address"
       },
       {
         "internalType": "uint64",
-        "name": "targetId",
+        "name": "id",
         "type": "uint64"
       },
       {
-        "internalType": "address",
-        "name": "spec",
-        "type": "address"
-      },
-      {
-        "internalType": "uint64",
-        "name": "specId",
-        "type": "uint64"
+        "internalType": "bytes",
+        "name": "input",
+        "type": "bytes"
       }
     ],
-    "name": "pairKey",
-    "outputs": [
-      {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "pure",
+    "name": "report",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -787,44 +1064,95 @@ export const courtAbi = [
   {
     "inputs": [
       {
-        "internalType": "address",
-        "name": "target",
-        "type": "address"
-      },
-      {
-        "internalType": "uint64",
-        "name": "targetId",
-        "type": "uint64"
-      },
-      {
-        "internalType": "address",
-        "name": "spec",
-        "type": "address"
-      },
-      {
-        "internalType": "uint64",
-        "name": "specId",
-        "type": "uint64"
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
       }
     ],
-    "name": "statusOf",
+    "name": "rulesOf",
     "outputs": [
       {
-        "internalType": "uint256",
-        "name": "bonded",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "brokenByBounty",
-        "type": "uint256"
+        "internalType": "bytes",
+        "name": "",
+        "type": "bytes"
       }
     ],
     "stateMutability": "view",
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum MiterCourt.Kind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "address",
+            "name": "cpu",
+            "type": "address"
+          },
+          {
+            "internalType": "uint64",
+            "name": "id",
+            "type": "uint64"
+          },
+          {
+            "internalType": "bytes",
+            "name": "rules",
+            "type": "bytes"
+          }
+        ],
+        "internalType": "struct MiterCourt.Spec",
+        "name": "s",
+        "type": "tuple"
+      }
+    ],
+    "name": "specKeyOf",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "cpu",
+        "type": "address"
+      },
+      {
+        "internalType": "uint64",
+        "name": "id",
+        "type": "uint64"
+      }
+    ],
+    "name": "statusOf",
+    "outputs": [
+      {
+        "internalType": "enum MiterCourt.Status",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
     "name": "sweepFees",
     "outputs": [],
     "stateMutability": "nonpayable",

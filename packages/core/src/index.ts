@@ -5,3 +5,5 @@ export * from './chain.js';
 export * from './cnf.js';
 export * from './solve.js';
 export * from './builder.js';
+export * from './spec.js';
+export * from './examples.js';

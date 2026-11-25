@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Check, Copy, ExternalLink, X } from 'lucide-react';
-import { formatEther } from 'viem';
+import { formatEther, formatUnits } from 'viem';
 import { unpackBits, hexToBytes } from '@miter/core';
-import { explorerAddr, explorerTx } from '@/lib/env';
+import { explorerAddr, explorerTx, USDT0 } from '@/lib/env';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -13,10 +13,25 @@ export function short(h: string, a = 6, b = 4) {
 }
 
 export function fmtOKB(wei: bigint) {
-  const s = formatEther(wei);
+  return trimUnits(formatEther(wei));
+}
+
+function trimUnits(s: string) {
   const [i, f = ''] = s.split('.');
   const frac = f.slice(0, 6).replace(/0+$/, '');
   return `${Number(i).toLocaleString('en-US')}${frac ? '.' + frac : ''}`;
+}
+
+/** Stakes can be OKB (token 0x0) or an ERC-20; USD₮0 is the one the app offers. */
+export function tokenMeta(token: string): { symbol: string; decimals: number } {
+  if (/^0x0{40}$/i.test(token)) return { symbol: 'OKB', decimals: 18 };
+  if (token.toLowerCase() === USDT0.toLowerCase()) return { symbol: 'USD₮0', decimals: 6 };
+  return { symbol: short(token, 6, 4), decimals: 18 };
+}
+
+export function fmtAmount(amount: bigint, token: string) {
+  const { symbol, decimals } = tokenMeta(token);
+  return `${trimUnits(formatUnits(amount, decimals))} ${symbol}`;
 }
 
 export function fmtNum(n: number) {
@@ -74,6 +89,7 @@ export function CircuitRef({ cpu, id, className }: { cpu: string; id: bigint | n
 const PILL: Record<string, string> = {
   Open: 'text-fg', Bonded: 'text-accent', Paid: 'text-broken', Broken: 'text-broken', Proven: 'text-proven',
   Equivalent: 'text-proven', Voided: 'text-muted', Withdrawn: 'text-muted', Expired: 'text-muted',
+  Unbroken: 'text-fg', Unspecified: 'text-muted', Mutated: 'text-broken',
 };
 export function Pill({ status, label }: { status: string; label?: string }) {
   return (

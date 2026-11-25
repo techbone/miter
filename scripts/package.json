@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "verify-sim": "tsx verify-sim.ts",
-    "e2e": "tsx e2e.ts"
+    "e2e": "tsx e2e.ts",
+    "guard-demo": "tsx guard-demo.ts",
+    "gen-abi": "tsx gen-abi.ts"
   },
   "dependencies": {
     "@miter/core": "workspace:*"

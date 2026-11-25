@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { bytesToHex, evaluate, evalOnChain, mapResolver, packBits, stats, type Circuit } from '@miter/core';
-import { BitStrip, CircuitRef, cx, fmtNum, fmtOKB, Hash, Notice, Pill, Row, Section } from '@/components/ui';
-import { circuitCache, depsOf, getCircuit, listBounties, ownerOf, tapeClient, type Bounty } from '@/lib/chain';
+import { CircuitStatusPanel } from '@/components/status';
+import { BitStrip, CircuitRef, cx, fmtAmount, fmtNum, Hash, Notice, Pill, Row, Section } from '@/components/ui';
+import { bountyRules, circuitCache, depsOf, getCircuit, listBounties, ownerOf, tapeClient, type Bounty } from '@/lib/chain';
 import { displayStatus } from '@/lib/format';
 import { parseRef } from '@/lib/useMiter';
 
@@ -59,7 +60,7 @@ function CircuitView() {
     if (!ref) return;
     getCircuit(ref.cpu, ref.id).then(setC).catch((e) => setErr(e?.shortMessage ?? e?.message));
     ownerOf(ref.cpu, ref.id).then(setOwner);
-    listBounties().then((all) => setBounties(all.filter((b) => (b.target.toLowerCase() === ref.cpu.toLowerCase() && b.targetId === ref.id) || (b.spec.toLowerCase() === ref.cpu.toLowerCase() && b.specId === ref.id)))).catch(() => {});
+    listBounties().then((all) => setBounties(all.filter((b) => (b.target.toLowerCase() === ref.cpu.toLowerCase() && b.targetId === ref.id) || (b.kind === 'circuit' && b.spec.toLowerCase() === ref.cpu.toLowerCase() && b.specId === ref.id)))).catch(() => {});
   }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ref) return <Notice>Give a circuit as <span className="font-mono">?c=0xprocessor:id</span>.</Notice>;
@@ -67,8 +68,9 @@ function CircuitView() {
   if (!c) return <div className="h-40 animate-pulse rounded-card bg-surface-2" />;
   const s = stats(c.netlist);
   const deps = depsOf(c);
-  const bonded = bounties.filter((b) => b.state === 'Open' && b.target.toLowerCase() === c.cpu.toLowerCase() && b.targetId === c.id).reduce((x, b) => x + b.amount, 0n);
-  const broken = bounties.some((b) => b.state === 'Paid' && b.target.toLowerCase() === c.cpu.toLowerCase() && b.targetId === c.id);
+  const isTarget = (b: Bounty) => b.target.toLowerCase() === c.cpu.toLowerCase() && b.targetId === c.id;
+  const bonded = new Map<string, bigint>();
+  for (const b of bounties) if (b.state === 'Open' && b.expiry > Date.now() / 1000 && isTarget(b)) bonded.set(b.token, (bonded.get(b.token) ?? 0n) + b.amount);
 
   return (
     <div className="flex flex-col gap-8">
@@ -76,7 +78,7 @@ function CircuitView() {
         <span className="eyebrow">Circuit</span>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-mono text-lg tnum tracking-[-0.01em]">{c.cpu}<span className="text-muted">:</span>{String(c.id)}</h1>
-          {broken ? <Pill status="Broken" /> : bonded > 0n ? <Pill status="Bonded" label={`Bonded · ${fmtOKB(bonded)} OKB`} /> : <Pill status="Open" label="Unbonded" />}
+          {bonded.size > 0 ? <Pill status="Bonded" label={`Bonded · ${[...bonded].map(([t, a]) => fmtAmount(a, t)).join(' · ')}`} /> : <Pill status="Open" label="Unbonded" />}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link className="btn-ghost" href={`/hunt?target=${c.cpu}:${c.id}&spec=`}>Hunt against a spec</Link>
@@ -86,6 +88,7 @@ function CircuitView() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-8">
+          <Section title="Miter status"><CircuitStatusPanel c={c} owner={owner} /></Section>
           {c.nState === 0 ? (
             <Section title="Simulate"><Console c={c} /></Section>
           ) : (
@@ -100,10 +103,15 @@ function CircuitView() {
                   <Link key={String(b.id)} href={`/bounty?id=${b.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2/60">
                     <span className="text-sm">
                       <span className="font-mono tnum">#{String(b.id)}</span>{' '}
-                      <span className="text-muted">{b.target.toLowerCase() === c.cpu.toLowerCase() && b.targetId === c.id ? 'must equal' : 'is the spec for'}</span>{' '}
-                      {b.target.toLowerCase() === c.cpu.toLowerCase() && b.targetId === c.id ? <CircuitRef cpu={b.spec} id={b.specId} /> : <CircuitRef cpu={b.target} id={b.targetId} />}
+                      {b.kind === 'rules' ? (
+                        <span className="text-muted">must meet {bountyRules(b).length} rules</span>
+                      ) : isTarget(b) ? (
+                        <><span className="text-muted">must equal</span> <CircuitRef cpu={b.spec} id={b.specId} /></>
+                      ) : (
+                        <><span className="text-muted">is the spec for</span> <CircuitRef cpu={b.target} id={b.targetId} /></>
+                      )}
                     </span>
-                    <span className="flex items-center gap-3"><span className="font-mono text-sm tnum">{fmtOKB(b.amount)} OKB</span><Pill status={displayStatus(b)} /></span>
+                    <span className="flex items-center gap-3"><span className="font-mono text-sm tnum">{fmtAmount(b.amount, b.token)}</span><Pill status={displayStatus(b)} /></span>
                   </Link>
                 ))}
               </div>

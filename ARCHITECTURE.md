@@ -31,7 +31,8 @@ A miter, in hardware verification, is the circuit built to compare two designs. 
 | Adjudicate a claim | `MiterCourt` statically calls processor `eval` on the target and the spec, then compares the outputs. Stateful circuits (M3) use `step(id, state, inputs)` |
 | Pin what was bonded | Stores `keccak256(netlist(id))` when a bounty opens, because the factory is not sealed and a beacon upgrade could change a netlist. A hash mismatch voids the bounty instead of paying out |
 | Owner-declared spec (M2) | Processor ERC-721 `ownerOf(id)`: only the circuit's owner can declare its canonical spec |
-| Property specs (M2) | A checker circuit that REFs the target, created with `tapeout(netlist, nIn, nOut)` |
+| Property specs (M2) | Rules over the target's bits ("when in[0]=1 then out[0]=0"), checked by `MiterCourt` directly against the target's live `eval` output. No checker circuit is taped out (see §12) |
+| Demo guard (M2) | `tapeout(bytes netlist, uint32 nIn, uint32 nOut)` on a processor, paid with `TAPEOUT_FEE` (0.0013 OKB) plus one transistor token per gate (ERC-1155 id 0 at `processor.transistors()`, `mint(0, n)` at `mintPrice()` = 0.0005 OKB each) |
 | Private disclosure (M4) | A TapeSend sealed message (TAP-10/TAP-12) to the circuit owner's container before the reveal |
 | Hosting (M5, if affordable) | Mirror the static app to DeWEB `SiteRegistry` as a `tape://` site |
 
@@ -51,7 +52,7 @@ flowchart LR
     P1[Processor A<br/>target circuit]
     P2[Processor B<br/>spec circuit]
     MC[MiterCourt<br/>bounties · claims · status]
-    INT[Integrator contract<br/>require !isBroken]
+    INT[Integrator contract<br/>require statusOf == Unbroken]
   end
   UI -- "eth_call (free)" --> F
   UI -- "netlist / circuitInfo / eval" --> P1 & P2
@@ -67,13 +68,15 @@ flowchart LR
 - `netlist.ts`: parses and serializes the TAP-02 format (NAND `0x00`, LATCH `0x01`, REF `0x02`; u24 big-endian indices; LSB-first bit packing).
 - `sim.ts`: a beat-exact simulator. NAND, a LATCH returns the previous state, REF runs recursively with its own state block.
 - `chain.ts`: viem reads on X Layer, batched through Multicall where possible, plus a REF dependency loader cached by `(cpu, id, netlistHash)`.
-- `cnf.ts`: Tseitin encoding of a flattened netlist, plus miter construction. Equivalence ORs the per-bit XOR of the outputs. A property is the checker's violation bit. Bounded unrolling handles LATCH circuits (M3).
+- `cnf.ts`: Tseitin encoding of a flattened netlist, plus miter construction. Equivalence ORs the per-bit XOR of the outputs. Bounded unrolling handles LATCH circuits (M3).
+- `spec.ts`: property rules. A text form (`when in[i]=v, … then out[j]=w, …`, `always out[j]=w`), the byte layout the contract stores (`inMask‖inVal‖outMask‖outVal` per rule, LSB first), a reference checker that mirrors the contract, and the property miter: one selector per rule, `v_r → when-literals` and `v_r → some then-bit differs`, SAT iff some input breaks some rule.
+- `examples.ts`: the 7-NAND withdraw guard with an off-by-one, used by the GuardedVault demo.
 - `solve.ts`: a MiniSat adapter (`logic-solver`) that runs in a Web Worker in the browser or in Node for the CLI. A satisfying model is turned back into input bytes.
 
-### `contracts`: Foundry project
-- `MiterCourt.sol`: bounties (native OKB in M1, USDT in M2), commit and reveal, adjudication through `eval`, payout, the per-circuit status registry and netlist pinning. No admin keys and no upgradeability.
+### `contracts`: Hardhat project (forking X Layer mainnet)
+- `MiterCourt.sol`: bounties in OKB or any ERC-20 (the app offers USD₮0), Equivalence and Property specs, commit and reveal, adjudication through `eval`, payout, netlist pinning, owner-declared canonical specs, free breach reports and `statusOf`. No admin keys and no upgradeability.
 - `ITapeOutProcessor.sol`: the minimal processor interface from TAP-02 §6.
-- `examples/GuardedVault.sol` (M2): an integrator that refuses to use a circuit once it is Broken.
+- `examples/GuardedVault.sol` (M2): a vault whose withdrawals pass a TapeOut guard circuit, and which refuses every withdrawal unless `statusOf(guard)` is `Unbroken`.
 - Tests run against a fork of X Layer mainnet, so they use the real TapeOut processors with no mocks.
 
 ### `apps/web`: Next.js (App Router), static export
@@ -85,6 +88,8 @@ flowchart LR
 
 ### `scripts`
 - `e2e.ts`: drives the core flow headlessly through the same core library. It writes JSON evidence to `docs/evidence/`.
+- `guard-demo.ts` (M2): tapes out the withdraw guard, declares its spec, deploys GuardedVault, has MiniSat find the breach, claims a property bounty and shows the vault failing closed. Dry run unless `--broadcast`.
+- `gen-abi.ts`: writes the web app's typed ABIs from the Hardhat artifacts.
 
 ## 6. Zero-cost operation (hard constraint)
 
@@ -102,25 +107,42 @@ We have no paid infrastructure, so Miter is designed to need none. "Premium" com
 ## 7. On-chain data model (`MiterCourt`)
 
 ```solidity
-enum Kind  { Equivalence, Property }
-enum State { Open, Paid, Voided, Withdrawn }
+enum Kind   { Equivalence, Property }
+enum State  { None, Open, Paid, Voided, Withdrawn }
+enum Status { Unspecified, Unbroken, Broken, Mutated }   // what integrators read
+
+struct Spec { Kind kind; address cpu; uint64 id; bytes rules; }   // input form
+// specKey = keccak(Equivalence, cpu, id)  or  keccak(Property, keccak(rules))
 
 struct Bounty {
-  address funder;  uint96  amount;      // stake (native OKB in M1)
-  address target;  uint64  targetId;    // circuit under test
-  address spec;    uint64  specId;      // reference circuit or checker circuit
-  bytes32 targetHash; bytes32 specHash; // keccak256(netlist), pinned at open
-  uint32  nIn; uint32 nOut; Kind kind; State state;
-  uint40  expiry; address hunter; bytes input; // input set once paid
+  address funder; uint96 amount; address token;            // token 0x0 = OKB
+  Kind kind; State state; uint40 expiry;
+  address target; uint64 targetId; address spec; uint64 specId;
+  bytes32 targetHash; bytes32 specHash; bytes32 specKey;   // pinned at open
+  uint32 nIn; uint32 nOut; uint64 openedBlock; uint64 settledBlock; address hunter;
 }
-mapping(bytes32 commitment => uint256 blockNumber) commits;
-mapping(bytes32 circuitKey => uint256) bondedOf;   // total open stake per circuit
-mapping(bytes32 circuitKey => uint256) brokenBy;   // bountyId that broke it (0 = not broken)
+struct Declaration { bytes32 specKey; bytes32 targetHash; bytes32 specHash; address declaredBy; uint64 atBlock; }
+struct Breach { uint64 atBlock; uint64 bountyId; address by; bytes32 targetHash; bytes32 specHash; bytes input; }
+
+mapping(bytes32 commitment => uint256 blockNumber) commitBlock;
+mapping(bytes32 specKey => bytes) rulesOf;
+mapping(bytes32 circuitKey => mapping(address token => uint256)) bondedOf;
+mapping(bytes32 circuitKey => Declaration) declared;     // write-once, by ownerOf(id)
+mapping(bytes32 circuitSpecKey => Breach) breaches;      // first breach per (circuit, spec)
 ```
+
+**Property rules.** Each rule is `inMask‖inVal‖outMask‖outVal`, each `ceil(n/8)` bytes, bits LSB first as in TAP-02. An input `x` breaks a rule when `(x & inMask) == inVal` and `(eval(x) & outMask) != outVal`. `open` and `declareSpec` reject empty rule sets, a value outside its mask, masks on padding bits and rules that constrain no output. The `Claimed` event reports, for a property claim, the output the broken rule demanded, so the UI can draw the same bit-strip diff as for equivalence.
 
 **Commitment** = `keccak256(abi.encode(bountyId, input, hunter, salt))`. The reveal must land in a later block than the commitment. Because the hunter's address is inside the hash, a copied reveal does nothing for anyone else.
 
-**"Broken" is relative to a spec.** A bogus spec could "break" any circuit. So in M1 Broken applies only to the spec it was claimed against. In M2 the circuit's NFT owner declares a canonical spec, and `statusOf` reports against that.
+**"Broken" is relative to a spec.** A bogus spec could "break" any circuit. So a breach is always recorded against a `(circuit, specKey)` pair, and `statusOf(cpu, id)` reports only against the circuit's **canonical** spec, which only its ERC-721 owner can declare, once:
+
+- `Unspecified`: no declaration. Integrators should not rely on the circuit.
+- `Unbroken`: declared, and no breach recorded on the same pinned netlists.
+- `Broken`: a breach exists whose pinned hashes equal the declaration's. It comes from a paid bounty on that spec, or from `report(cpu, id, input)`, which costs one transaction and needs no stake. With no money at stake there is nothing to front-run, so it needs no commit-reveal.
+- `Mutated`: a netlist hash differs from the declaration's (the factory is not sealed). `report` refuses to judge.
+
+Write-once is deliberate. An owner cannot escape a breach by redeclaring. A fixed circuit is a new tape-out with a new id.
 
 ## 8. Key flows
 
@@ -177,12 +199,12 @@ Choose a target and a spec. The app checks that pin counts match and both circui
 | # | Ships | Shows |
 |---|---|---|
 | **M1: Break a live circuit** | Core library (TAP-02 parser and simulator matching `eval` bit for bit on sampled live circuits), miter CNF with MiniSat, `MiterCourt` with Equivalence bounties and commit-reveal, fork tests, `pnpm e2e`, a web app with the explorer, bounty page and claim flow, free hosting | A live circuit is loaded from X Layer, the solver finds a breaking input in the browser, and the contract pays out after re-running the real processor |
-| **M2: Specs that mean something** | Property specs (a small DSL compiled to a NAND checker that REFs the target), owner-declared canonical spec, `statusOf`, `GuardedVault`, USDT stakes, voiding on hash mismatch | An integrator fails closed on a Broken fuse |
+| **M2: Specs that mean something** | Property specs (a small rule language checked in-contract), owner-declared canonical spec, free breach reports, `statusOf` (Unspecified · Unbroken · Broken · Mutated), `GuardedVault`, USD₮0 stakes, voiding on hash mismatch | An integrator fails closed on a Broken fuse |
 | **M3: Memory and proofs** | LATCH circuits through bounded unrolling and `step` adjudication from the zero state. "Proven" levels: exhaustive (up to 2²⁴ inputs) and SAT UNSAT (an attestation that can be re-run) | Stateful circuit claims, and the Proven badge |
 | **M4: Hunt the ecosystem** | A crawler over every processor, automatic hunts, a findings board, TapeSend sealed disclosure to circuit owners | Real findings on live ecosystem circuits |
 | **M5: Ship** | A judge mode that dry-runs claims through `eth_call` without a wallet or money, UI polish, a DeWEB mirror if the fee allows, the README with true numbers, the video, the submission | The submission |
 
 ## 12. Open decisions
 
-- **Property checker circuits.** We can tape them out (about $0.11 each plus transistor tokens, which adds to the ecosystem) or evaluate them with an interpreter inside our contract (free, but less native). We will decide in M2 once transistor token prices on X Layer are known.
+- ~~**Property checker circuits.**~~ Decided 2026-11-25: rules are evaluated inside `MiterCourt` against the target's live `eval` output. Taping out a checker would cost 0.0013 OKB plus 0.0005 OKB per gate, for every spec, and a REF-based checker can't express "for every input" any better than masks can. The rules cover the guard properties that matter (implications from input bits to output bits). We tape out one circuit only, the demo guard.
 - **DeWEB mirror.** This depends on `DomainBinding.monthlyFee()` on X Layer.

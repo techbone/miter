@@ -2,8 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { CircuitRef, fmtNum, fmtOKB, Notice, Pill, Section, Stat } from '@/components/ui';
-import { courtConfigured, listBounties, networkStats, type Bounty } from '@/lib/chain';
+import { CircuitRef, fmtAmount, fmtNum, Notice, Pill, Section, Stat } from '@/components/ui';
+import { bountyRules, courtConfigured, listBounties, networkStats, type Bounty } from '@/lib/chain';
 import { COURT, IS_FORK } from '@/lib/env';
 import { displayStatus, relTime } from '@/lib/format';
 
@@ -12,7 +12,7 @@ function Pipeline() {
     ['commit', 'keccak(id, input, you, salt)'],
     ['wait', '≥ 1 block'],
     ['reveal', 'input, salt'],
-    ['judge', 'eval(target) ≠ eval(spec)'],
+    ['judge', 'eval(target) breaks spec'],
     ['pay', 'stake − 5% to you'],
   ];
   return (
@@ -31,6 +31,11 @@ function Pipeline() {
   );
 }
 
+function SpecRules({ b }: { b: Bounty }) {
+  const n = bountyRules(b).length;
+  return <span className="font-mono text-sm text-muted">{n} {n === 1 ? 'rule' : 'rules'}</span>;
+}
+
 function BountyTable({ rows, loading, error }: { rows: Bounty[]; loading: boolean; error: string | null }) {
   if (!courtConfigured())
     return (
@@ -47,9 +52,9 @@ function BountyTable({ rows, loading, error }: { rows: Bounty[]; loading: boolea
           <tr className="border-b border-line text-left text-xs text-muted">
             <th className="px-4 py-2.5 font-normal">#</th>
             <th className="px-4 py-2.5 font-normal">Target</th>
-            <th className="px-4 py-2.5 font-normal">Must equal</th>
+            <th className="px-4 py-2.5 font-normal">Spec</th>
             <th className="px-4 py-2.5 font-normal">Pins</th>
-            <th className="px-4 py-2.5 text-right font-normal">Stake (OKB)</th>
+            <th className="px-4 py-2.5 text-right font-normal">Stake</th>
             <th className="px-4 py-2.5 font-normal">Expires</th>
             <th className="px-4 py-2.5 font-normal">Status</th>
           </tr>
@@ -69,9 +74,11 @@ function BountyTable({ rows, loading, error }: { rows: Bounty[]; loading: boolea
               <tr key={String(b.id)} className="border-b border-line last:border-0 hover:bg-surface-2/60">
                 <td className="px-4 py-3"><Link href={`/bounty?id=${b.id}`} className="font-mono tnum hover:underline">{String(b.id)}</Link></td>
                 <td className="px-4 py-3"><CircuitRef cpu={b.target} id={b.targetId} /></td>
-                <td className="px-4 py-3"><CircuitRef cpu={b.spec} id={b.specId} /></td>
+                <td className="px-4 py-3">
+                  {b.kind === 'circuit' ? <CircuitRef cpu={b.spec} id={b.specId} /> : <SpecRules b={b} />}
+                </td>
                 <td className="px-4 py-3 font-mono tnum text-muted">{b.nIn}→{b.nOut}</td>
-                <td className="px-4 py-3 text-right font-mono tnum">{fmtOKB(b.amount)}</td>
+                <td className="px-4 py-3 text-right font-mono tnum">{fmtAmount(b.amount, b.token)}</td>
                 <td className="px-4 py-3 text-muted">{b.state === 'Open' ? relTime(b.expiry) : '—'}</td>
                 <td className="px-4 py-3"><Link href={`/bounty?id=${b.id}`}><Pill status={displayStatus(b)} /></Link></td>
               </tr>
@@ -100,7 +107,9 @@ export default function Home() {
   }, []);
 
   const now = Date.now() / 1000;
-  const bonded = rows.filter((b) => b.state === 'Open' && b.expiry > now).reduce((s, b) => s + b.amount, 0n);
+  const bonded = new Map<string, bigint>();
+  for (const b of rows) if (b.state === 'Open' && b.expiry > now) bonded.set(b.token, (bonded.get(b.token) ?? 0n) + b.amount);
+  const bondedText = bonded.size ? [...bonded].map(([t, a]) => fmtAmount(a, t)).join(' · ') : '0';
   const broken = rows.filter((b) => b.state === 'Paid').length;
 
   return (
@@ -110,8 +119,9 @@ export default function Home() {
           <span className="eyebrow">Correctness bounties for TapeOut circuits</span>
           <h1 className="text-2xl font-semibold tracking-[-0.03em]">On TapeOut, a bug proves itself.</h1>
           <p className="text-md text-muted">
-            Stake OKB that a circuit matches its spec. Anyone who finds an input where it doesn't is paid by the contract,
-            after the contract re-runs both circuits on X Layer. There's no reviewer and no dispute, because a counterexample is a fact anyone can check.
+            Stake OKB or USD₮0 that a circuit meets its spec: another circuit, or rules about its bits. Anyone who finds an input
+            that breaks it is paid by the contract, after the contract re-runs the circuit on X Layer. There's no reviewer and no
+            dispute, because a counterexample is a fact anyone can check.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link href="/hunt" className="btn-primary">Hunt a circuit <ArrowRight size={14} strokeWidth={1.5} /></Link>
@@ -121,7 +131,7 @@ export default function Home() {
         <div className="card grid grid-cols-2 gap-5 p-5">
           <Stat label="Circuits on X Layer" value={stats ? fmtNum(stats.circuits) : '—'} />
           <Stat label="Processors" value={stats ? fmtNum(stats.processors) : '—'} />
-          <Stat label="Bonded now (OKB)" value={courtConfigured() ? fmtOKB(bonded) : '—'} />
+          <Stat label="Bonded now" value={courtConfigured() ? bondedText : '—'} />
           <Stat label="Circuits broken" value={courtConfigured() ? fmtNum(broken) : '—'} />
         </div>
       </section>

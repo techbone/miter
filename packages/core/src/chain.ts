@@ -57,8 +57,9 @@ export async function listProcessors(client: PublicClient): Promise<Hex[]> {
 }
 
 export async function circuitCount(client: PublicClient, cpu: Hex): Promise<number> {
-  const next = await client.readContract({ address: cpu, abi: processorAbi, functionName: 'nextId' });
-  return Number(next) - 1;
+  // Despite its name, nextId() returns the LAST assigned id: ids 1..nextId exist (checked 2026-11-25).
+  const last = await client.readContract({ address: cpu, abi: processorAbi, functionName: 'nextId' });
+  return Number(last);
 }
 
 export interface CircuitInfo { nIn: number; nOut: number; nState: number; gateCount: number }

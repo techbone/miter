@@ -1,0 +1,84 @@
+{
+  "network": "xlayer-fork",
+  "startedAt": "2026-11-25T17:28:20.689Z",
+  "steps": [
+    {
+      "step": "built the withdraw guard",
+      "at": "2026-11-25T17:28:29.494Z",
+      "netlist": "0x00000003000003000000040000040000000600000700000005000008000000020000020000000a0000090000000b00000b",
+      "gates": "7",
+      "rules": [
+        "when in[0]=1 then out[0]=0",
+        "when in[3]=1 then out[0]=0"
+      ],
+      "rulesHex": "0x0101010008080100",
+      "transistors": {
+        "contract": "0xBe6f94115D32f3AC3252bc4626573e739bEeb714",
+        "minted": "1000000/1000000",
+        "soldOut": true,
+        "designerHolds": "n/a"
+      },
+      "cost": {
+        "tapeoutFee": "0.0013",
+        "transistors": "7 from a holder"
+      }
+    },
+    {
+      "step": "deployed MiterCourt (fork)",
+      "at": "2026-11-25T17:28:37.440Z",
+      "court": "0x6e3f32151279474f301a220ef3b143464ff5f127"
+    },
+    {
+      "step": "taped out the guard",
+      "at": "2026-11-25T17:29:07.771Z",
+      "circuit": "0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:7165",
+      "mintTx": "0x97243f8ebcc6bbb15bd6d63f94d1ddbf7d61aaad9aab78c579f5829cc2676997",
+      "tapeTx": "0xcc5ea56275755d9ba8cac1e4daa0edab30c035cad409555df036916de2d3d983",
+      "gasUsed": "238807",
+      "netlistHash": "0xe2612a338b8082eb074e6dfa3d580ce09ebc0ea26ab0a8272818c8a3ecb10b15"
+    },
+    {
+      "step": "owner declared the canonical spec",
+      "at": "2026-11-25T17:29:18.688Z",
+      "tx": "0xe5c43bd4c08f9d1cc09a302b68da75e93395eb248e44d0b4ae3c0f9827eecb2d",
+      "statusOf": "Unbroken"
+    },
+    {
+      "step": "GuardedVault trusts the Unbroken guard, and the bug lets 4 units out",
+      "at": "2026-11-25T17:29:28.283Z",
+      "vault": "0x326a80051c6da705da0cc75cfa7b7fcdacb5aef7",
+      "deployTx": "0x0a0a57f481393712de451e4cb1b88103a622132927dd93a3cdaa058043f0570b",
+      "withdraw4Tx": "0x59bd0e8d4d7099dd323a9e8be3a91f2c702645614cbeaad723cab4fb67c6054b"
+    },
+    {
+      "step": "MiniSat found the breaking input, confirmed by eval",
+      "at": "2026-11-25T17:29:28.370Z",
+      "input": "0x08",
+      "guardOut": "0x01",
+      "rule": 2,
+      "solverMs": 61.14
+    },
+    {
+      "step": "hunter claimed the property bounty",
+      "at": "2026-11-25T17:29:58.921Z",
+      "bountyId": "1",
+      "openTx": "0x090a9f2a1041873446887f4ffad00d017435accd5a0b9613f3bdcd573bb5d6bf",
+      "revealTx": "0x0a75c660157314cc693b08e98feda8496993a07fefb72f2e47d4a5bcfc9342d6",
+      "gasUsed": "302581",
+      "guardOut": "0x01",
+      "specDemanded": "0x00",
+      "paid": "0.95"
+    },
+    {
+      "step": "statusOf is Broken and GuardedVault refuses every withdrawal",
+      "at": "2026-11-25T17:30:04.559Z",
+      "statusOf": "Broken",
+      "withdraw1": "GuardNotTrusted"
+    }
+  ],
+  "court": "0x6e3f32151279474f301a220ef3b143464ff5f127",
+  "guard": "0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:7165",
+  "vault": "0x326a80051c6da705da0cc75cfa7b7fcdacb5aef7",
+  "ok": true,
+  "finishedAt": "2026-11-25T17:30:04.559Z"
+}

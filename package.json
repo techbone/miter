@@ -7,6 +7,7 @@
     "test": "pnpm -r --if-present test",
     "e2e": "pnpm --filter @miter/scripts e2e",
     "dev": "pnpm --filter @miter/web dev",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "guard-demo": "pnpm --filter @miter/scripts guard-demo"
   }
 }

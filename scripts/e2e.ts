@@ -16,7 +16,7 @@ import { dirname, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createWalletClient, decodeEventLog, encodeAbiParameters, formatEther, http, keccak256, parseEther,
-  toHex, type Abi, type Hex,
+  toHex, zeroAddress, type Abi, type Hex,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import {
@@ -142,6 +142,14 @@ if (MAINNET) {
 }
 
 let court = (opt('court', MAINNET ? process.env.MITER_COURT_ADDRESS ?? '' : '') || undefined) as Hex | undefined;
+if (court) {
+  // A court saved by an older build has a different interface: deploy the current one instead.
+  const current = await pub.readContract({ address: court, abi, functionName: 'specKeyOf', args: [{ kind: 0, cpu: spec.cpu, id: spec.id, rules: '0x' }] }).then(() => true, () => false);
+  if (!current) {
+    console.log(`MiterCourt at ${court} predates this build; deploying the current version`);
+    court = undefined;
+  }
+}
 if (!court) {
   const hash = await wf.deployContract({ abi, bytecode: artifact.bytecode as Hex, args: ['0x1f09DAeFA827f02CBb40967cc91b259763760761', funder.address, 500] });
   const r = await wait(hash);
@@ -154,7 +162,8 @@ log.court = court;
 // 5. open bounty
 const block = await pub.getBlock();
 const expiry = Number(block.timestamp) + 3600;
-const openTx = await wf.writeContract({ address: court, abi, functionName: 'open', args: [target.cpu, target.id, spec.cpu, spec.id, expiry], value: STAKE });
+const specArg = { kind: 0, cpu: spec.cpu, id: spec.id, rules: '0x' as Hex }; // Equivalence
+const openTx = await wf.writeContract({ address: court, abi, functionName: 'open', args: [target.cpu, target.id, specArg, zeroAddress, STAKE, expiry], value: STAKE });
 const openR = await wait(openTx);
 const bountyId = (await pub.readContract({ address: court, abi, functionName: 'bountyCount' })) as bigint;
 step('opened bounty', { bountyId, stake: formatEther(STAKE), tx: openTx, gasUsed: openR.gasUsed });
@@ -187,10 +196,12 @@ step('revealed: contract re-ran both circuits and paid', {
 });
 
 // 8. verify status from the source of truth
-const [bonded, brokenBy] = (await pub.readContract({ address: court, abi, functionName: 'statusOf', args: [target.cpu, target.id, spec.cpu, spec.id] })) as [bigint, bigint];
 const b = (await pub.readContract({ address: court, abi, functionName: 'getBounty', args: [bountyId] })) as any;
-if (brokenBy !== bountyId || b.state !== 2) throw new Error('status not updated');
-step('verified on-chain status', { state: 'Paid', brokenAgainstSpecBy: brokenBy, bondedRemaining: formatEther(bonded) });
+const breach = (await pub.readContract({ address: court, abi, functionName: 'breachOf', args: [target.cpu, target.id, b.specKey] })) as any;
+const ck = (await pub.readContract({ address: court, abi, functionName: 'circuitKey', args: [target.cpu, target.id] })) as Hex;
+const bonded = (await pub.readContract({ address: court, abi, functionName: 'bondedOf', args: [ck, zeroAddress] })) as bigint;
+if (b.state !== 2 || breach.atBlock === 0n || breach.input !== input) throw new Error('status not updated');
+step('verified on-chain status', { state: 'Paid', breachRecordedAtBlock: breach.atBlock, breachBountyId: breach.bountyId, bondedRemaining: formatEther(bonded) });
 
 log.finishedAt = new Date().toISOString();
 log.ok = true;

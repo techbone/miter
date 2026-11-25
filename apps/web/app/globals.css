@@ -88,6 +88,19 @@ body {
   .label {
     @apply text-sm text-muted;
   }
+  .textarea {
+    @apply input h-auto min-h-[88px] resize-y py-2 leading-relaxed;
+  }
+  /* Two-way switch: a bordered strip of buttons, the active one filled. */
+  .seg {
+    @apply inline-flex rounded-ctl border border-line bg-surface p-0.5;
+  }
+  .seg > button {
+    @apply h-7 rounded-[4px] px-2.5 text-sm text-muted transition-colors duration-150 hover:text-fg;
+  }
+  .seg > button[aria-pressed='true'] {
+    @apply bg-surface-2 text-fg;
+  }
   .eyebrow {
     @apply text-xs font-medium uppercase tracking-[0.08em] text-muted;
   }

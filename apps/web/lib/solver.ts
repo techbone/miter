@@ -1,5 +1,5 @@
 'use client';
-import type { Circuit, MiterVerdict } from '@miter/core';
+import type { Circuit, MiterVerdict, Rule } from '@miter/core';
 import { depsOf } from './chain';
 
 export interface SolveOutcome {
@@ -7,8 +7,8 @@ export interface SolveOutcome {
   encodeMs: number;
 }
 
-/** Runs the equivalence miter in a Web Worker so MiniSat never blocks the UI. */
-export function solveInWorker(target: Circuit, spec: Circuit, timeoutMs = 60_000): Promise<SolveOutcome> {
+/** Runs the miter (equivalence or property) in a Web Worker so MiniSat never blocks the UI. */
+export function solveInWorker(target: Circuit, spec: { circuit: Circuit } | { rules: Rule[] }, timeoutMs = 60_000): Promise<SolveOutcome> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('../workers/solver.worker.ts', import.meta.url));
     const timer = setTimeout(() => {
@@ -26,7 +26,8 @@ export function solveInWorker(target: Circuit, spec: Circuit, timeoutMs = 60_000
       worker.terminate();
       reject(new Error(e.message || 'Solver worker crashed.'));
     };
-    const deps = [...new Map([...depsOf(target), ...depsOf(spec)].map((c) => [c.key, c])).values()];
-    worker.postMessage({ target, spec, deps });
+    const circuits = 'circuit' in spec ? [target, spec.circuit] : [target];
+    const deps = [...new Map(circuits.flatMap(depsOf).map((c) => [c.key, c])).values()];
+    worker.postMessage('circuit' in spec ? { target, spec: spec.circuit, deps } : { target, rules: spec.rules, deps });
   });
 }
