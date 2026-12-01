@@ -1,0 +1,80 @@
+{
+  "network": "xlayer-mainnet",
+  "rpc": "https://rpc.xlayer.tech",
+  "startedAt": "2026-12-01T07:10:17.876Z",
+  "steps": [
+    {
+      "step": "loaded circuits from X Layer",
+      "at": "2026-12-01T07:10:19.295Z",
+      "target": "0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6:3522",
+      "spec": "0x60918C204F3c94630D3D793738Fc36293c8405D6:1010",
+      "pins": "2→1",
+      "targetHash": "0xdb92c1cdb2817a339f53ef0d7e821d5597c0d69f3e2c316d6df68c786e27df52",
+      "specHash": "0xc738359c3dde133a010e00bbc3dc1bd8685e3028a04e5df6e0f00cffa2ce2524"
+    },
+    {
+      "step": "simulator matches processor eval",
+      "at": "2026-12-01T07:10:26.295Z",
+      "vectors": 8
+    },
+    {
+      "step": "solver found a counterexample, confirmed by eval",
+      "at": "2026-12-01T07:10:26.652Z",
+      "input": "0x00",
+      "targetOut": "0x00",
+      "specOut": "0x01",
+      "solverMs": 0,
+      "cnf": {
+        "vars": 4,
+        "clauses": 4,
+        "nands": 1,
+        "differingOutputs": 1
+      }
+    },
+    {
+      "step": "deployed MiterCourt",
+      "at": "2026-12-01T07:10:33.541Z",
+      "court": "0xa9b4d023283eb3de3f213e31345255b74ca38725",
+      "tx": "0x5bb8bb9b751695de95bf9a935a0f44436271da286f31d180a3ecae99b85531e9",
+      "gasUsed": "2859564"
+    },
+    {
+      "step": "opened bounty",
+      "at": "2026-12-01T07:10:41.932Z",
+      "bountyId": "1",
+      "stake": "0.0005",
+      "tx": "0x76e6d4ffeec4c575dc24fe81eadb4da654295da86503f68e08a9b0379ca1122f",
+      "gasUsed": "354852"
+    },
+    {
+      "step": "committed",
+      "at": "2026-12-01T07:10:49.389Z",
+      "commitment": "0x49fb50a0b2c5b21a7a933b442402abebe0f1ecbf501550958d2aaea886702a32",
+      "tx": "0x9bc7071f97af90b02222bbf880cb94f42dc1be0e6aeea3fc98a93b281ce60a31",
+      "block": "77340011"
+    },
+    {
+      "step": "revealed: contract re-ran both circuits and paid",
+      "at": "2026-12-01T07:10:58.020Z",
+      "tx": "0x17020d8bc101512e8e2f79afae4517b6d7752a0ccd0ef1571cfba11950f8a390",
+      "block": "77340019",
+      "gasUsed": "322699",
+      "paid": "0.000475",
+      "fee": "0.000025",
+      "targetOutOnChain": "0x00",
+      "specOutOnChain": "0x01",
+      "hunterNetGain": "0.000468546019677301"
+    },
+    {
+      "step": "verified on-chain status",
+      "at": "2026-12-01T07:11:02.119Z",
+      "state": "Paid",
+      "breachRecordedAtBlock": "77340019",
+      "breachBountyId": "1",
+      "bondedRemaining": "0"
+    }
+  ],
+  "court": "0xa9b4d023283eb3de3f213e31345255b74ca38725",
+  "finishedAt": "2026-12-01T07:11:02.119Z",
+  "ok": true
+}
